@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include <hyprland/src/plugins/PluginAPI.hpp>
+#include <hyprland/src/render/Texture.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
 
 inline HANDLE PHANDLE = nullptr;
@@ -17,7 +18,7 @@ struct SClosingAnimation {
 
     Vector2D        windowPos;
     Vector2D        windowSize;
-    SP<CTexture>    snapshotTex;
+    SP<Render::ITexture>    snapshotTex;
 
     float getProgress() const {
         auto now = std::chrono::steady_clock::now();

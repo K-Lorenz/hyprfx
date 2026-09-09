@@ -79,8 +79,8 @@ void CHFXDecoration::damageEntire() {
     if (!PWINDOW)
         return;
 
-    CBox dm = {PWINDOW->m_realPosition->value().x, PWINDOW->m_realPosition->value().y,
-               PWINDOW->m_realSize->value().x, PWINDOW->m_realSize->value().y};
+    CBox dm = {PWINDOW->positionAnimation()->value().x, PWINDOW->positionAnimation()->value().y,
+               PWINDOW->sizeAnimation()->value().x, PWINDOW->sizeAnimation()->value().y};
     g_pHyprRenderer->damageBox(dm);
 }
 

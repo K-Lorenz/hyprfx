@@ -6,11 +6,12 @@
 #include <hyprland/src/desktop/view/Window.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/render/Renderer.hpp>
+#include <hyprland/src/render/gl/GLTexture.hpp>
 
 CHFXPassElement::CHFXPassElement(const CHFXPassElement::SHFXData& data) : m_data(data) {}
 
 void CHFXPassElement::draw(const CRegion& damage) {
-    auto pMonitor = g_pHyprOpenGL->m_renderData.pMonitor.lock();
+    auto pMonitor = g_pHyprRenderer->m_renderData.pMonitor.lock();
     if (!pMonitor)
         return;
 
@@ -35,8 +36,8 @@ std::optional<CBox> CHFXPassElement::boundingBox() {
         auto w = m_data.deco->m_pWindow.lock();
         if (!w)
             return std::nullopt;
-        pos = w->m_realPosition->value();
-        size = w->m_realSize->value();
+        pos = w->positionAnimation()->value();
+        size = w->sizeAnimation()->value();
     } else {
         return std::nullopt;
     }
@@ -84,7 +85,7 @@ void CHFXPassElement::renderEffect(PHLMONITOR pMonitor, float alpha) {
     }
 
     // Get window texture and geometry
-    SP<CTexture> texPtr;
+    SP<Render::ITexture> texPtr;
     Vector2D winPos, winSize;
 
     if (m_data.closingAnim) {
@@ -99,8 +100,8 @@ void CHFXPassElement::renderEffect(PHLMONITOR pMonitor, float alpha) {
         auto surface = wlSurf ? wlSurf->resource() : nullptr;
         if (surface)
             texPtr = surface->m_current.texture;
-        winPos = w->m_realPosition->value();
-        winSize = w->m_realSize->value();
+        winPos = w->positionAnimation()->value();
+        winSize = w->sizeAnimation()->value();
     }
 
     if (!texPtr || texPtr->m_texID == 0) {
@@ -117,11 +118,12 @@ void CHFXPassElement::renderEffect(PHLMONITOR pMonitor, float alpha) {
 
     // Compute projection matrix
     const auto TRANSFORM = Math::wlTransformToHyprutils(Math::invertTransform(WL_OUTPUT_TRANSFORM_NORMAL));
-    Mat3x3 matrix = g_pHyprOpenGL->m_renderData.monitorProjection.projectBox(windowBox, TRANSFORM, windowBox.rot);
-    Mat3x3 glMatrix = g_pHyprOpenGL->m_renderData.projection.copy().multiply(matrix);
+    Mat3x3 monitorProj = Mat3x3::outputProjection(pMonitor->m_pixelSize, HYPRUTILS_TRANSFORM_NORMAL);
+    Mat3x3 matrix      = monitorProj.projectBox(windowBox, TRANSFORM, windowBox.rot);
+    Mat3x3 glMatrix    = g_pHyprRenderer->m_renderData.targetProjection.copy().multiply(matrix);
 
     // Use Hyprland's program tracker to switch shader
-    g_pHyprOpenGL->useProgram(shader->program);
+    glUseProgram(shader->program);
 
     // Set projection matrix
     glMatrix.transpose();
@@ -129,9 +131,9 @@ void CHFXPassElement::renderEffect(PHLMONITOR pMonitor, float alpha) {
 
     // Bind window texture
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(texPtr->m_target, texPtr->m_texID);
-    glTexParameteri(texPtr->m_target, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(texPtr->m_target, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    texPtr->bind();
+    texPtr->setTexParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    texPtr->setTexParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glUniform1i(shader->tex, 0);
 
     // Set common uniforms
@@ -146,25 +148,26 @@ void CHFXPassElement::renderEffect(PHLMONITOR pMonitor, float alpha) {
     effect->setUniforms(*shader, PHANDLE, seed);
 
     // Enable blending
-    g_pHyprOpenGL->blend(true);
+    Render::GL::g_pHyprOpenGL->blend(true);
 
     // Render using VAO
     glBindVertexArray(shader->vao);
 
     // Update UV buffer with fullVerts (standard UVs)
     glBindBuffer(GL_ARRAY_BUFFER, shader->vboUV);
-    glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(fullVerts), fullVerts);
+    static const float HFX_FULL_VERTS[] = {0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f, 1.0f};
+    glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(HFX_FULL_VERTS), HFX_FULL_VERTS);
 
     // Draw with damage clipping
-    for (auto& RECT : g_pHyprOpenGL->m_renderData.damage.getRects()) {
-        g_pHyprOpenGL->scissor(&RECT);
+    for (auto& RECT : g_pHyprRenderer->m_renderData.damage.getRects()) {
+        Render::GL::g_pHyprOpenGL->scissor(&RECT);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 
     // Clean up GL state
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
-    glBindTexture(texPtr->m_target, 0);
-    g_pHyprOpenGL->useProgram(0);
-    g_pHyprOpenGL->scissor(nullptr);
+    texPtr->unbind();
+    glUseProgram(0);
+    Render::GL::g_pHyprOpenGL->scissor(nullptr);
 }

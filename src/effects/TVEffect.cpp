@@ -56,7 +56,7 @@ class TVEffect : public IEffect {
     std::string fragmentSource() const override { return TV_FRAG; }
 
     void registerConfig(HANDLE handle) const override {
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:tv_color", Hyprlang::INT{*configStringToInt("rgba(c8c8c8ff)")});
+        HyprlandAPI::addConfigValue(handle, "plugin:hfx:tv_color", Hyprlang::INT{static_cast<int64_t>(0xffc8c8c8)});
     }
 
     std::vector<std::string> uniformNames() const override {

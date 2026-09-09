@@ -82,6 +82,8 @@ static GLuint createProgram(const std::string& vert, const std::string& frag) {
     return prog;
 }
 
+static const float HFX_FULL_VERTS[] = {0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f, 1.0f};
+
 static void setupVAO(SHFXShader& shader) {
     glGenVertexArrays(1, &shader.vao);
     glBindVertexArray(shader.vao);
@@ -89,7 +91,7 @@ static void setupVAO(SHFXShader& shader) {
     if (shader.posAttrib != -1) {
         glGenBuffers(1, &shader.vboPos);
         glBindBuffer(GL_ARRAY_BUFFER, shader.vboPos);
-        glBufferData(GL_ARRAY_BUFFER, sizeof(fullVerts), fullVerts, GL_STATIC_DRAW);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(HFX_FULL_VERTS), HFX_FULL_VERTS, GL_STATIC_DRAW);
         glEnableVertexAttribArray(shader.posAttrib);
         glVertexAttribPointer(shader.posAttrib, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
     }
@@ -97,7 +99,7 @@ static void setupVAO(SHFXShader& shader) {
     if (shader.texAttrib != -1) {
         glGenBuffers(1, &shader.vboUV);
         glBindBuffer(GL_ARRAY_BUFFER, shader.vboUV);
-        glBufferData(GL_ARRAY_BUFFER, sizeof(fullVerts), fullVerts, GL_DYNAMIC_DRAW);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(HFX_FULL_VERTS), HFX_FULL_VERTS, GL_DYNAMIC_DRAW);
         glEnableVertexAttribArray(shader.texAttrib);
         glVertexAttribPointer(shader.texAttrib, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
     }

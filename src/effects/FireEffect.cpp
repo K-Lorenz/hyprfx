@@ -83,11 +83,11 @@ class FireEffect : public IEffect {
     std::string fragmentSource() const override { return FIRE_FRAG; }
 
     void registerConfig(HANDLE handle) const override {
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_color_1", Hyprlang::INT{*configStringToInt("rgba(c8200000)")});
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_color_2", Hyprlang::INT{*configStringToInt("rgba(f04000a0)")});
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_color_3", Hyprlang::INT{*configStringToInt("rgba(ff8800dd)")});
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_color_4", Hyprlang::INT{*configStringToInt("rgba(ffcc00f0)")});
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_color_5", Hyprlang::INT{*configStringToInt("rgba(ffff66fe)")});
+        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_color_1", Hyprlang::INT{0x00c82000});
+        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_color_2", Hyprlang::INT{0xa0f04000});
+        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_color_3", Hyprlang::INT{static_cast<int64_t>(0xddff8800)});
+        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_color_4", Hyprlang::INT{static_cast<int64_t>(0xf0ffcc00)});
+        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_color_5", Hyprlang::INT{static_cast<int64_t>(0xfeffff66)});
         HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_scale", Hyprlang::FLOAT{1.0});
         HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_3d_noise", Hyprlang::INT{1});
         HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_movement_speed", Hyprlang::FLOAT{1.0});

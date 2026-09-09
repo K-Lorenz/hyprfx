@@ -22,6 +22,7 @@ class CHFXPassElement : public IPassElement {
     virtual bool                needsPrecomputeBlur();
     virtual std::optional<CBox> boundingBox();
     virtual const char*         passName() { return "CHFXPassElement"; }
+    virtual ePassElementType    type() { return EK_CUSTOM; }
 
   private:
     SHFXData m_data;

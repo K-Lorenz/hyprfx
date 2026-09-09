@@ -18,9 +18,6 @@ APICALL EXPORT std::string PLUGIN_API_VERSION() {
     return HYPRLAND_API_VERSION;
 }
 
-static SP<HOOK_CALLBACK_FN> g_pOpenWindowHook;
-static SP<HOOK_CALLBACK_FN> g_pCloseWindowHook;
-static SP<HOOK_CALLBACK_FN> g_pRenderHook;
 
 void onOpenWindow(void* self, std::any data) {
     const auto PWINDOW = std::any_cast<PHLWINDOW>(data);
@@ -56,12 +53,11 @@ void onCloseWindow(void* self, std::any data) {
     anim.seed = static_cast<float>(PWINDOW->getPID());
     anim.startTime = std::chrono::steady_clock::now();
 
-    anim.windowPos = PWINDOW->m_realPosition->value();
-    anim.windowSize = PWINDOW->m_realSize->value();
+    anim.windowPos = PWINDOW->positionAnimation()->value();
+    anim.windowSize = PWINDOW->sizeAnimation()->value();
 
-    PHLWINDOWREF ref{PWINDOW};
-    if (g_pHyprOpenGL->m_windowFramebuffers.contains(ref)) {
-        anim.snapshotTex = g_pHyprOpenGL->m_windowFramebuffers.at(ref).getTexture();
+    if (auto snapFB = g_pHyprRenderer->makeSnapshotFB(PWINDOW); snapFB && snapFB->getTexture()) {
+        anim.snapshotTex = snapFB->getTexture();
         Log::logger->log(Log::DEBUG, "[HFX] close animation: captured snapshot tex={}", anim.snapshotTex ? anim.snapshotTex->m_texID : 0);
     } else {
         auto wlSurf = PWINDOW->wlSurface();
@@ -91,7 +87,7 @@ void onRender(void* self, std::any data) {
     if (!g_pGlobalState || g_pGlobalState->closingAnimations.empty())
         return;
 
-    auto pMonitor = g_pHyprOpenGL->m_renderData.pMonitor.lock();
+    auto pMonitor = g_pHyprRenderer->renderData().pMonitor.lock();
     if (!pMonitor)
         return;
 
@@ -105,10 +101,8 @@ void onRender(void* self, std::any data) {
         if (!it->snapshotTex || it->snapshotTex->m_texID == 0) {
             auto PWINDOW = it->window.lock();
             if (PWINDOW) {
-                PHLWINDOWREF ref{PWINDOW};
-                if (g_pHyprOpenGL->m_windowFramebuffers.contains(ref)) {
-                    it->snapshotTex = g_pHyprOpenGL->m_windowFramebuffers.at(ref).getTexture();
-                }
+                if (auto snapFB = g_pHyprRenderer->makeSnapshotFB(PWINDOW); snapFB)
+                    it->snapshotTex = snapFB->getTexture();
             }
             if (!it->snapshotTex || it->snapshotTex->m_texID == 0) {
                 ++it;
@@ -149,19 +143,19 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     EffectRegistry::instance().registerAllConfigs(PHANDLE);
 
     // Register event hooks
-    g_pOpenWindowHook = HyprlandAPI::registerCallbackDynamic(PHANDLE, "openWindow",
-        [&](void* self, SCallbackInfo& info, std::any data) { onOpenWindow(self, data); });
+    static auto POPEN = Event::bus()->m_events.window.open.listen(
+        [](PHLWINDOW w) { onOpenWindow(nullptr, std::any(w)); });
 
-    g_pCloseWindowHook = HyprlandAPI::registerCallbackDynamic(PHANDLE, "closeWindow",
-        [&](void* self, SCallbackInfo& info, std::any data) { onCloseWindow(self, data); });
+    static auto PCLOSE = Event::bus()->m_events.window.close.listen(
+        [](PHLWINDOW w) { onCloseWindow(nullptr, std::any(w)); });
 
-    g_pRenderHook = HyprlandAPI::registerCallbackDynamic(PHANDLE, "render",
-        [&](void* self, SCallbackInfo& info, std::any data) { onRender(self, data); });
+    static auto PRENDER = Event::bus()->m_events.render.stage.listen(
+        [](eRenderStage stage) { onRender(nullptr, std::any(stage)); });
 
     // Initialize global state and shaders
     g_pGlobalState = makeUnique<SGlobalState>();
 
-    g_pHyprRenderer->makeEGLCurrent();
+    Render::GL::g_pHyprOpenGL->makeEGLCurrent();
     EffectRegistry::instance().compileAllShaders();
 
     HyprlandAPI::reloadConfig();
@@ -176,7 +170,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
 
     if (g_pGlobalState) {
         g_pGlobalState->closingAnimations.clear();
-        g_pHyprRenderer->makeEGLCurrent();
+        Render::GL::g_pHyprOpenGL->makeEGLCurrent();
         EffectRegistry::instance().destroyAllShaders();
     }
 }
