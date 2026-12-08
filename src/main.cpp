@@ -120,6 +120,8 @@ void onRender(const Event::SRenderStageEvent& ev) {
     }
 }
 
+static std::vector<CHyprSignalListener> g_listeners;
+
 APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     PHANDLE = handle;
 
@@ -141,15 +143,13 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     // Register all effect-specific config values
     EffectRegistry::instance().registerAllConfigs(PHANDLE);
 
-    // Register event hooks
-    static auto POPEN = Event::bus()->m_events.window.open.listen(
-        [](PHLWINDOW w) { onOpenWindow(nullptr, std::any(w)); });
-
-    static auto PCLOSE = Event::bus()->m_events.window.close.listen(
-        [](PHLWINDOW w) { onCloseWindow(nullptr, std::any(w)); });
-
-    static auto PRENDER = Event::bus()->m_events.render.stage.listen(
-        [](const Event::SRenderStageEvent& ev) { onRender(ev); });
+    // Register event hooks. Nicht als `static` in der Funktion: die überleben
+    // ein `hyprctl plugin unload` und lesen dann abgemeldete Config-Werte.
+    g_listeners = {
+        Event::bus()->m_events.window.open.listen([](PHLWINDOW w) { onOpenWindow(nullptr, std::any(w)); }),
+        Event::bus()->m_events.window.close.listen([](PHLWINDOW w) { onCloseWindow(nullptr, std::any(w)); }),
+        Event::bus()->m_events.render.stage.listen([](const Event::SRenderStageEvent& ev) { onRender(ev); }),
+    };
 
     // Initialize global state and shaders
     g_pGlobalState = makeUnique<SGlobalState>();
@@ -165,6 +165,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
+    g_listeners.clear();
     g_pHyprRenderer->context().m_pass.removeAllOfType("CHFXPassElement");
 
     if (g_pGlobalState) {

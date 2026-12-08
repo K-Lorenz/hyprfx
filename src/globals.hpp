@@ -11,11 +11,14 @@
 
 inline HANDLE PHANDLE = nullptr;
 
-inline struct {
+// Benannter Typ mit Absicht: `inline struct { ... } g_config` hätte interne
+// Bindung, jede .cpp bekäme eine eigene, leere Kopie (Absturz in decoration.cpp).
+struct SHFXConfig {
     SP<Config::Values::CStringValue> closeEffect;
     SP<Config::Values::CStringValue> openEffect;
     SP<Config::Values::CFloatValue>  duration;
-} g_config;
+};
+inline SHFXConfig g_config;
 
 struct SClosingAnimation {
     PHLWINDOWREF    window;
