@@ -5,7 +5,7 @@
 // Vertex shader - passthrough with texture coordinates
 inline const std::string HFX_VERT = R"#(
 #version 300 es
-precision mediump float;
+precision highp float;
 
 uniform mat3 proj;
 
@@ -24,7 +24,7 @@ void main() {
 // Stripped of GNOME/KWin platform abstractions, adapted for direct texture access.
 inline const std::string HFX_COMMON = R"#(
 #version 300 es
-precision mediump float;
+precision highp float;
 
 in vec2 iTexCoord;
 layout(location = 0) out vec4 fragColor;
@@ -35,10 +35,13 @@ uniform float uProgress;
 uniform float uDuration;
 uniform vec2 uSize;
 uniform float uPadding;
+// Ausschnitt der Textur, in dem das Fenster liegt (xy = Offset, zw = Größe).
+// Der Schließ-Snapshot ist monitorgroß, Oberflächen-Texturen sind (0,0,1,1).
+uniform vec4 uTexRect;
 
 // --- Texture access (replaces getInputColor / setOutputColor) ---
 vec4 getInputColor(vec2 coords) {
-    vec4 color = texture(tex, coords);
+    vec4 color = texture(tex, uTexRect.xy + coords * uTexRect.zw);
     // Window textures in Hyprland are premultiplied alpha, convert to straight
     if (color.a > 0.0) {
         color.rgb /= color.a;

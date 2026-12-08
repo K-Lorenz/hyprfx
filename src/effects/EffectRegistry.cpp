@@ -116,6 +116,7 @@ static void lookupCommonUniforms(SHFXShader& shader) {
     shader.uForOpening = glGetUniformLocation(shader.program, "uForOpening");
     shader.uSize       = glGetUniformLocation(shader.program, "uSize");
     shader.uPadding    = glGetUniformLocation(shader.program, "uPadding");
+    shader.uTexRect    = glGetUniformLocation(shader.program, "uTexRect");
     shader.posAttrib   = glGetAttribLocation(shader.program, "pos");
     shader.texAttrib   = glGetAttribLocation(shader.program, "texcoord");
 }

@@ -145,6 +145,14 @@ void CHFXPassElement::renderEffect(Render::CRenderContext& ctx, PHLMONITOR pMoni
                                winSize.y * pMonitor->m_scale);
     glUniform1f(shader->uPadding, 0.0f);
 
+    // makeSnapshotFB liefert einen Framebuffer in Monitorgröße, das Fenster ist
+    // nur ein Ausschnitt davon — ohne das landet der ganze Bildschirm im Fenster.
+    if (m_data.closingAnim && texPtr->m_size.x > 0 && texPtr->m_size.y > 0)
+        glUniform4f(shader->uTexRect, windowBox.x / texPtr->m_size.x, windowBox.y / texPtr->m_size.y,
+                    windowBox.w / texPtr->m_size.x, windowBox.h / texPtr->m_size.y);
+    else
+        glUniform4f(shader->uTexRect, 0.0f, 0.0f, 1.0f, 1.0f);
+
     // Set effect-specific uniforms via the effect object
     effect->setUniforms(*shader, PHANDLE, seed);
 

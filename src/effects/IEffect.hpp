@@ -21,6 +21,7 @@ struct SHFXShader {
     GLint uForOpening = -1;
     GLint uSize      = -1;
     GLint uPadding   = -1;
+    GLint uTexRect   = -1;
 
     // Effect-specific uniforms by name
     std::unordered_map<std::string, GLint> uniforms;
