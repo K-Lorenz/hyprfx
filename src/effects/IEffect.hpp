@@ -6,6 +6,9 @@
 #include <unordered_map>
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
+#include <hyprland/src/config/values/types/ColorValue.hpp>
+#include <hyprland/src/config/values/types/FloatValue.hpp>
+#include <hyprland/src/config/values/types/IntValue.hpp>
 
 struct SHFXShader {
     GLuint program = 0;
@@ -30,7 +33,7 @@ struct SHFXShader {
     GLint  texAttrib = -1;
 };
 
-// Config entry: a registration callback that calls HyprlandAPI::addConfigValue
+// Config entry: a registration callback that calls HyprlandAPI::addConfigValueV2
 using ConfigRegistrar = std::function<void(HANDLE)>;
 
 class IEffect {

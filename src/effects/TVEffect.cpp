@@ -42,7 +42,7 @@ void main() {
 )#";
 
 // Hyprland stores colors as AARRGGBB (see Color.cpp)
-static void colorToVec4(Hyprlang::INT val, float out[4]) {
+static void colorToVec4(Config::INTEGER val, float out[4]) {
     uint32_t c = static_cast<uint32_t>(val);
     out[0] = ((c >> 16) & 0xFF) / 255.0f; // R
     out[1] = ((c >> 8) & 0xFF) / 255.0f;  // G
@@ -50,13 +50,16 @@ static void colorToVec4(Hyprlang::INT val, float out[4]) {
     out[3] = ((c >> 24) & 0xFF) / 255.0f; // A
 }
 
+static SP<Config::Values::CColorValue> g_tvColor;
+
 class TVEffect : public IEffect {
   public:
     std::string name() const override { return "tv"; }
     std::string fragmentSource() const override { return TV_FRAG; }
 
     void registerConfig(HANDLE handle) const override {
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:tv_color", Hyprlang::INT{static_cast<int64_t>(0xffc8c8c8)});
+        g_tvColor = makeShared<Config::Values::CColorValue>("plugin:hfx:tv_color", "tv effect color", static_cast<int64_t>(0xffc8c8c8));
+        HyprlandAPI::addConfigValueV2(handle, g_tvColor);
     }
 
     std::vector<std::string> uniformNames() const override {
@@ -64,9 +67,8 @@ class TVEffect : public IEffect {
     }
 
     void setUniforms(const SHFXShader& shader, HANDLE handle, float seed) const override {
-        static auto* const PTVCOLOR = (Hyprlang::INT* const*)HyprlandAPI::getConfigValue(handle, "plugin:hfx:tv_color")->getDataStaticPtr();
         float tc[4];
-        colorToVec4(**PTVCOLOR, tc);
+        colorToVec4(g_tvColor->value(), tc);
         glUniform4f(shader.uniforms.at("uColor"), tc[0], tc[1], tc[2], tc[3]);
     }
 };

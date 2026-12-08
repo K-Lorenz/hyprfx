@@ -3,7 +3,7 @@
 #include "effects/EffectRegistry.hpp"
 
 #include <hyprland/src/Compositor.hpp>
-#include <hyprland/src/desktop/view/Window.hpp>
+#include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 
 CHFXDecoration::CHFXDecoration(PHLWINDOW pWindow, bool isClosing)
@@ -11,16 +11,12 @@ CHFXDecoration::CHFXDecoration(PHLWINDOW pWindow, bool isClosing)
 
     m_startTime = std::chrono::steady_clock::now();
 
-    if (isClosing) {
-        static auto* const PCLOSE = (Hyprlang::STRING const*)HyprlandAPI::getConfigValue(PHANDLE, "plugin:hfx:close_effect")->getDataStaticPtr();
-        m_effectName = *PCLOSE;
-    } else {
-        static auto* const POPEN = (Hyprlang::STRING const*)HyprlandAPI::getConfigValue(PHANDLE, "plugin:hfx:open_effect")->getDataStaticPtr();
-        m_effectName = *POPEN;
-    }
+    if (isClosing)
+        m_effectName = g_config.closeEffect->value();
+    else
+        m_effectName = g_config.openEffect->value();
 
-    static auto* const PDURATION = (Hyprlang::FLOAT* const*)HyprlandAPI::getConfigValue(PHANDLE, "plugin:hfx:duration")->getDataStaticPtr();
-    m_fDuration = static_cast<float>(**PDURATION);
+    m_fDuration = static_cast<float>(g_config.duration->value());
 
     if (m_fDuration <= 0.0f)
         m_fDuration = 1.0f;
@@ -44,7 +40,7 @@ void CHFXDecoration::onPositioningReply(const SDecorationPositioningReply& reply
     // ignored
 }
 
-void CHFXDecoration::draw(PHLMONITOR pMonitor, const float& a) {
+void CHFXDecoration::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, const float& a, const Render::SWindowRenderPresentation& presentation) {
     const auto PWINDOW = m_pWindow.lock();
     if (!PWINDOW || m_effectName.empty() || !EffectRegistry::instance().hasEffect(m_effectName))
         return;
@@ -60,7 +56,7 @@ void CHFXDecoration::draw(PHLMONITOR pMonitor, const float& a) {
     data.deco = this;
     data.alpha = a;
     data.pMonitor = pMonitor;
-    g_pHyprRenderer->m_renderPass.add(makeUnique<CHFXPassElement>(data));
+    g_pHyprRenderer->addPassElement(ctx, makeUnique<CHFXPassElement>(data));
 
     damageEntire();
 }

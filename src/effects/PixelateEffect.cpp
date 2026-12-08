@@ -21,14 +21,18 @@ void main() {
 }
 )#";
 
+static SP<Config::Values::CFloatValue> g_pixelSize, g_pixelNoise;
+
 class PixelateEffect : public IEffect {
   public:
     std::string name() const override { return "pixelate"; }
     std::string fragmentSource() const override { return PIXELATE_FRAG; }
 
     void registerConfig(HANDLE handle) const override {
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:pixelate_pixel_size", Hyprlang::FLOAT{40.0});
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:pixelate_noise", Hyprlang::FLOAT{0.5});
+        g_pixelSize  = makeShared<Config::Values::CFloatValue>("plugin:hfx:pixelate_pixel_size", "pixel size", 40.0F);
+        g_pixelNoise = makeShared<Config::Values::CFloatValue>("plugin:hfx:pixelate_noise", "noise amount", 0.5F);
+        HyprlandAPI::addConfigValueV2(handle, g_pixelSize);
+        HyprlandAPI::addConfigValueV2(handle, g_pixelNoise);
     }
 
     std::vector<std::string> uniformNames() const override {
@@ -36,10 +40,8 @@ class PixelateEffect : public IEffect {
     }
 
     void setUniforms(const SHFXShader& shader, HANDLE handle, float seed) const override {
-        static auto* const PPIXSIZE = (Hyprlang::FLOAT* const*)HyprlandAPI::getConfigValue(handle, "plugin:hfx:pixelate_pixel_size")->getDataStaticPtr();
-        static auto* const PPIXNOISE = (Hyprlang::FLOAT* const*)HyprlandAPI::getConfigValue(handle, "plugin:hfx:pixelate_noise")->getDataStaticPtr();
-        glUniform1f(shader.uniforms.at("uPixelSize"), static_cast<float>(**PPIXSIZE));
-        glUniform1f(shader.uniforms.at("uNoise"), static_cast<float>(**PPIXNOISE));
+        glUniform1f(shader.uniforms.at("uPixelSize"), static_cast<float>(g_pixelSize->value()));
+        glUniform1f(shader.uniforms.at("uNoise"), static_cast<float>(g_pixelNoise->value()));
     }
 };
 

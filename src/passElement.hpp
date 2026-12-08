@@ -17,15 +17,15 @@ class CHFXPassElement : public IPassElement {
     CHFXPassElement(const SHFXData& data);
     virtual ~CHFXPassElement() = default;
 
-    virtual void                draw(const CRegion& damage);
-    virtual bool                needsLiveBlur();
-    virtual bool                needsPrecomputeBlur();
-    virtual std::optional<CBox> boundingBox();
+    virtual std::vector<UP<IPassElement>> draw(Render::CRenderContext& ctx);
+    virtual bool                needsLiveBlur(Render::CRenderContext& ctx);
+    virtual bool                needsPrecomputeBlur(Render::CRenderContext& ctx);
+    virtual std::optional<CBox> boundingBox(Render::CRenderContext& ctx);
     virtual const char*         passName() { return "CHFXPassElement"; }
     virtual ePassElementType    type() { return EK_CUSTOM; }
 
   private:
     SHFXData m_data;
 
-    void renderEffect(PHLMONITOR pMonitor, float alpha);
+    void renderEffect(Render::CRenderContext& ctx, PHLMONITOR pMonitor, float alpha);
 };

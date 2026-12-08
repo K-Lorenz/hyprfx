@@ -69,7 +69,7 @@ void main() {
 )#";
 
 // Hyprland stores colors as AARRGGBB (see Color.cpp)
-static void colorToVec4(Hyprlang::INT val, float out[4]) {
+static void colorToVec4(Config::INTEGER val, float out[4]) {
     uint32_t c = static_cast<uint32_t>(val);
     out[0] = ((c >> 16) & 0xFF) / 255.0f; // R
     out[1] = ((c >> 8) & 0xFF) / 255.0f;  // G
@@ -77,20 +77,29 @@ static void colorToVec4(Hyprlang::INT val, float out[4]) {
     out[3] = ((c >> 24) & 0xFF) / 255.0f; // A
 }
 
+static struct {
+    SP<Config::Values::CColorValue> color1, color2, color3, color4, color5;
+    SP<Config::Values::CFloatValue> scale, movementSpeed;
+    SP<Config::Values::CIntValue>   noise3d;
+} g_fire;
+
 class FireEffect : public IEffect {
   public:
     std::string name() const override { return "fire"; }
     std::string fragmentSource() const override { return FIRE_FRAG; }
 
     void registerConfig(HANDLE handle) const override {
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_color_1", Hyprlang::INT{0x00c82000});
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_color_2", Hyprlang::INT{0xa0f04000});
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_color_3", Hyprlang::INT{static_cast<int64_t>(0xddff8800)});
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_color_4", Hyprlang::INT{static_cast<int64_t>(0xf0ffcc00)});
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_color_5", Hyprlang::INT{static_cast<int64_t>(0xfeffff66)});
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_scale", Hyprlang::FLOAT{1.0});
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_3d_noise", Hyprlang::INT{1});
-        HyprlandAPI::addConfigValue(handle, "plugin:hfx:fire_movement_speed", Hyprlang::FLOAT{1.0});
+        g_fire.color1        = makeShared<Config::Values::CColorValue>("plugin:hfx:fire_color_1", "fire gradient color 1", 0x00c82000);
+        g_fire.color2        = makeShared<Config::Values::CColorValue>("plugin:hfx:fire_color_2", "fire gradient color 2", 0xa0f04000);
+        g_fire.color3        = makeShared<Config::Values::CColorValue>("plugin:hfx:fire_color_3", "fire gradient color 3", static_cast<int64_t>(0xddff8800));
+        g_fire.color4        = makeShared<Config::Values::CColorValue>("plugin:hfx:fire_color_4", "fire gradient color 4", static_cast<int64_t>(0xf0ffcc00));
+        g_fire.color5        = makeShared<Config::Values::CColorValue>("plugin:hfx:fire_color_5", "fire gradient color 5", static_cast<int64_t>(0xfeffff66));
+        g_fire.scale         = makeShared<Config::Values::CFloatValue>("plugin:hfx:fire_scale", "fire noise scale", 1.0F);
+        g_fire.noise3d       = makeShared<Config::Values::CIntValue>("plugin:hfx:fire_3d_noise", "animate fire with 3d noise", 1);
+        g_fire.movementSpeed = makeShared<Config::Values::CFloatValue>("plugin:hfx:fire_movement_speed", "fire movement speed", 1.0F);
+        for (const auto& v : std::initializer_list<SP<Config::Values::IValue>>{g_fire.color1, g_fire.color2, g_fire.color3, g_fire.color4, g_fire.color5,
+                                                                              g_fire.scale, g_fire.noise3d, g_fire.movementSpeed})
+            HyprlandAPI::addConfigValueV2(handle, v);
     }
 
     std::vector<std::string> uniformNames() const override {
@@ -99,30 +108,21 @@ class FireEffect : public IEffect {
     }
 
     void setUniforms(const SHFXShader& shader, HANDLE handle, float seed) const override {
-        static auto* const PCOLOR1 = (Hyprlang::INT* const*)HyprlandAPI::getConfigValue(handle, "plugin:hfx:fire_color_1")->getDataStaticPtr();
-        static auto* const PCOLOR2 = (Hyprlang::INT* const*)HyprlandAPI::getConfigValue(handle, "plugin:hfx:fire_color_2")->getDataStaticPtr();
-        static auto* const PCOLOR3 = (Hyprlang::INT* const*)HyprlandAPI::getConfigValue(handle, "plugin:hfx:fire_color_3")->getDataStaticPtr();
-        static auto* const PCOLOR4 = (Hyprlang::INT* const*)HyprlandAPI::getConfigValue(handle, "plugin:hfx:fire_color_4")->getDataStaticPtr();
-        static auto* const PCOLOR5 = (Hyprlang::INT* const*)HyprlandAPI::getConfigValue(handle, "plugin:hfx:fire_color_5")->getDataStaticPtr();
-        static auto* const PSCALE = (Hyprlang::FLOAT* const*)HyprlandAPI::getConfigValue(handle, "plugin:hfx:fire_scale")->getDataStaticPtr();
-        static auto* const P3DNOISE = (Hyprlang::INT* const*)HyprlandAPI::getConfigValue(handle, "plugin:hfx:fire_3d_noise")->getDataStaticPtr();
-        static auto* const PSPEED = (Hyprlang::FLOAT* const*)HyprlandAPI::getConfigValue(handle, "plugin:hfx:fire_movement_speed")->getDataStaticPtr();
-
         float c1[4], c2[4], c3[4], c4[4], c5[4];
-        colorToVec4(**PCOLOR1, c1);
-        colorToVec4(**PCOLOR2, c2);
-        colorToVec4(**PCOLOR3, c3);
-        colorToVec4(**PCOLOR4, c4);
-        colorToVec4(**PCOLOR5, c5);
+        colorToVec4(g_fire.color1->value(), c1);
+        colorToVec4(g_fire.color2->value(), c2);
+        colorToVec4(g_fire.color3->value(), c3);
+        colorToVec4(g_fire.color4->value(), c4);
+        colorToVec4(g_fire.color5->value(), c5);
 
         glUniform4f(shader.uniforms.at("uGradient1"), c1[0], c1[1], c1[2], c1[3]);
         glUniform4f(shader.uniforms.at("uGradient2"), c2[0], c2[1], c2[2], c2[3]);
         glUniform4f(shader.uniforms.at("uGradient3"), c3[0], c3[1], c3[2], c3[3]);
         glUniform4f(shader.uniforms.at("uGradient4"), c4[0], c4[1], c4[2], c4[3]);
         glUniform4f(shader.uniforms.at("uGradient5"), c5[0], c5[1], c5[2], c5[3]);
-        glUniform1f(shader.uniforms.at("uScale"), static_cast<float>(**PSCALE));
-        glUniform1i(shader.uniforms.at("u3DNoise"), **P3DNOISE ? 1 : 0);
-        glUniform1f(shader.uniforms.at("uMovementSpeed"), static_cast<float>(**PSPEED));
+        glUniform1f(shader.uniforms.at("uScale"), static_cast<float>(g_fire.scale->value()));
+        glUniform1i(shader.uniforms.at("u3DNoise"), g_fire.noise3d->value() ? 1 : 0);
+        glUniform1f(shader.uniforms.at("uMovementSpeed"), static_cast<float>(g_fire.movementSpeed->value()));
         glUniform1f(shader.uniforms.at("uSeed"), seed);
     }
 };

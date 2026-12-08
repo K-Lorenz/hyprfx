@@ -6,8 +6,16 @@
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/render/Texture.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
+#include <hyprland/src/config/values/types/FloatValue.hpp>
+#include <hyprland/src/config/values/types/StringValue.hpp>
 
 inline HANDLE PHANDLE = nullptr;
+
+inline struct {
+    SP<Config::Values::CStringValue> closeEffect;
+    SP<Config::Values::CStringValue> openEffect;
+    SP<Config::Values::CFloatValue>  duration;
+} g_config;
 
 struct SClosingAnimation {
     PHLWINDOWREF    window;

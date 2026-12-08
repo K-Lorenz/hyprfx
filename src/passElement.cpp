@@ -3,30 +3,31 @@
 #include "effects/EffectRegistry.hpp"
 
 #include <hyprland/src/Compositor.hpp>
-#include <hyprland/src/desktop/view/Window.hpp>
+#include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/gl/GLTexture.hpp>
 
 CHFXPassElement::CHFXPassElement(const CHFXPassElement::SHFXData& data) : m_data(data) {}
 
-void CHFXPassElement::draw(const CRegion& damage) {
-    auto pMonitor = g_pHyprRenderer->m_renderData.pMonitor.lock();
+std::vector<UP<IPassElement>> CHFXPassElement::draw(Render::CRenderContext& ctx) {
+    auto pMonitor = ctx.m_data.pMonitor.lock();
     if (!pMonitor)
-        return;
+        return {};
 
-    renderEffect(pMonitor, m_data.alpha);
+    renderEffect(ctx, pMonitor, m_data.alpha);
+    return {};
 }
 
-bool CHFXPassElement::needsLiveBlur() {
+bool CHFXPassElement::needsLiveBlur(Render::CRenderContext& ctx) {
     return false;
 }
 
-bool CHFXPassElement::needsPrecomputeBlur() {
+bool CHFXPassElement::needsPrecomputeBlur(Render::CRenderContext& ctx) {
     return false;
 }
 
-std::optional<CBox> CHFXPassElement::boundingBox() {
+std::optional<CBox> CHFXPassElement::boundingBox(Render::CRenderContext& ctx) {
     Vector2D pos, size;
 
     if (m_data.closingAnim) {
@@ -51,7 +52,7 @@ std::optional<CBox> CHFXPassElement::boundingBox() {
                 size.x, size.y};
 }
 
-void CHFXPassElement::renderEffect(PHLMONITOR pMonitor, float alpha) {
+void CHFXPassElement::renderEffect(Render::CRenderContext& ctx, PHLMONITOR pMonitor, float alpha) {
     std::string effectName;
     float progress;
     float duration;
@@ -72,7 +73,7 @@ void CHFXPassElement::renderEffect(PHLMONITOR pMonitor, float alpha) {
         progress = m_data.deco->getProgress();
         duration = m_data.deco->m_fDuration;
         isOpening = !m_data.deco->m_bIsClosing;
-        seed = static_cast<float>(PWINDOW->getPID());
+        seed = static_cast<float>(PWINDOW->backend().pid());
     } else {
         return;
     }
@@ -80,7 +81,7 @@ void CHFXPassElement::renderEffect(PHLMONITOR pMonitor, float alpha) {
     auto* effect = EffectRegistry::instance().getEffect(effectName);
     auto* shader = EffectRegistry::instance().getShader(effectName);
     if (!effect || !shader || !shader->program) {
-        Log::logger->log(Log::DEBUG, "[HFX] renderEffect: no shader for '{}'", effectName);
+        Log::logger->log(Log::DEBUG, Log::logFnName(), "[HFX] renderEffect: no shader for '{}'", effectName);
         return;
     }
 
@@ -105,7 +106,7 @@ void CHFXPassElement::renderEffect(PHLMONITOR pMonitor, float alpha) {
     }
 
     if (!texPtr || texPtr->m_texID == 0) {
-        Log::logger->log(Log::DEBUG, "[HFX] renderEffect: no texture (closing={})", m_data.closingAnim != nullptr);
+        Log::logger->log(Log::DEBUG, Log::logFnName(), "[HFX] renderEffect: no texture (closing={})", m_data.closingAnim != nullptr);
         return;
     }
 
@@ -120,7 +121,7 @@ void CHFXPassElement::renderEffect(PHLMONITOR pMonitor, float alpha) {
     const auto TRANSFORM = Math::wlTransformToHyprutils(Math::invertTransform(WL_OUTPUT_TRANSFORM_NORMAL));
     Mat3x3 monitorProj = Mat3x3::outputProjection(pMonitor->m_pixelSize, HYPRUTILS_TRANSFORM_NORMAL);
     Mat3x3 matrix      = monitorProj.projectBox(windowBox, TRANSFORM, windowBox.rot);
-    Mat3x3 glMatrix    = g_pHyprRenderer->m_renderData.targetProjection.copy().multiply(matrix);
+    Mat3x3 glMatrix    = ctx.m_data.targetProjection.copy().multiply(matrix);
 
     // Use Hyprland's program tracker to switch shader
     glUseProgram(shader->program);
@@ -159,8 +160,8 @@ void CHFXPassElement::renderEffect(PHLMONITOR pMonitor, float alpha) {
     glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(HFX_FULL_VERTS), HFX_FULL_VERTS);
 
     // Draw with damage clipping
-    for (auto& RECT : g_pHyprRenderer->m_renderData.damage.getRects()) {
-        Render::GL::g_pHyprOpenGL->scissor(&RECT);
+    for (auto& RECT : ctx.m_data.damage.getRects()) {
+        Render::GL::g_pHyprOpenGL->scissor(ctx, &RECT);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 
@@ -169,5 +170,5 @@ void CHFXPassElement::renderEffect(PHLMONITOR pMonitor, float alpha) {
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     texPtr->unbind();
     glUseProgram(0);
-    Render::GL::g_pHyprOpenGL->scissor(nullptr);
+    Render::GL::g_pHyprOpenGL->scissor(ctx, nullptr);
 }
